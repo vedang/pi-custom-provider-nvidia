@@ -1,69 +1,16 @@
 import type {
   Api,
-  AssistantMessageEventStream,
-  Context,
-  Model,
   SimpleStreamOptions,
+  StreamFunction,
 } from "@mariozechner/pi-ai";
 
 export const NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1";
 export const NVIDIA_API_KEY_ENV = "NVIDIA_API_KEY";
 export const NVIDIA_MIN_TEMPERATURE = 0.01;
 
-export interface NvidiaSimpleOptions
-  extends Omit<SimpleStreamOptions, "onPayload"> {
-  apiKey?: string;
-  onPayload?: (payload: unknown, model: Model<Api>) => unknown;
-}
+type NvidiaStreamSimple = StreamFunction<Api, SimpleStreamOptions>;
 
-export type NvidiaStreamSimple = (
-  model: Model<Api>,
-  context: Context,
-  options?: NvidiaSimpleOptions,
-) => AssistantMessageEventStream;
-
-interface NvidiaProviderConfigInput {
-  streamSimple: NvidiaStreamSimple;
-}
-
-type NvidiaCandidateModel = {
-  id: string;
-  name: string;
-  reasoning: boolean;
-  input: Array<"text" | "image">;
-  notes: string;
-};
-
-interface NvidiaProviderModelConfig {
-  id: string;
-  name: string;
-  reasoning: boolean;
-  input: Array<"text" | "image">;
-  cost: {
-    input: number;
-    output: number;
-    cacheRead: number;
-    cacheWrite: number;
-  };
-  contextWindow: number;
-  maxTokens: number;
-  compat: {
-    supportsDeveloperRole: false;
-    maxTokensField: "max_tokens";
-  };
-  baseUrl: string;
-  apiKey: string;
-}
-
-interface NvidiaProviderConfig {
-  baseUrl: string;
-  apiKey: string;
-  api: "openai-completions";
-  streamSimple: NvidiaStreamSimple;
-  models: NvidiaProviderModelConfig[];
-}
-
-export const NVIDIA_CANDIDATE_MODELS: NvidiaCandidateModel[] = [
+export const NVIDIA_CANDIDATE_MODELS = [
   {
     id: "minimaxai/minimax-m2.7",
     name: "MiniMax M2.7",
@@ -122,22 +69,22 @@ export const NVIDIA_CANDIDATE_MODELS: NvidiaCandidateModel[] = [
     notes:
       "Live `/v1/models` entry exists; multimodal behavior still needs validation.",
   },
-];
+] satisfies Array<{
+  id: string;
+  name: string;
+  reasoning: boolean;
+  input: Array<"text" | "image">;
+  notes: string;
+}>;
 
-export function buildNvidiaProviderConfig(
-  input: NvidiaProviderConfigInput,
-): NvidiaProviderConfig {
+export function buildNvidiaProviderConfig(streamSimple: NvidiaStreamSimple) {
   return {
     baseUrl: NVIDIA_BASE_URL,
     apiKey: NVIDIA_API_KEY_ENV,
-    api: "openai-completions",
-    streamSimple: input.streamSimple,
+    api: "openai-completions" as const,
+    streamSimple,
     models: [],
   };
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
 }
 
 export function clampNvidiaTemperature(
@@ -153,18 +100,14 @@ export function clampNvidiaTemperature(
 export function createNvidiaStreamSimple(
   baseStreamSimple: NvidiaStreamSimple,
 ): NvidiaStreamSimple {
-  return (model, context, options) => {
-    const callerOnPayload = options?.onPayload;
-    const wrappedOptions: NvidiaSimpleOptions = {
+  return (model, context, options) =>
+    baseStreamSimple(model, context, {
       ...options,
       onPayload(payload, payloadModel) {
-        callerOnPayload?.(payload, payloadModel);
-        if (isRecord(payload)) {
-          clampNvidiaTemperature(payload);
+        options?.onPayload?.(payload, payloadModel);
+        if (payload && typeof payload === "object") {
+          clampNvidiaTemperature(payload as Record<string, unknown>);
         }
       },
-    };
-
-    return baseStreamSimple(model, context, wrappedOptions);
-  };
+    });
 }

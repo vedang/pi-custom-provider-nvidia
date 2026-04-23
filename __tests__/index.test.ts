@@ -22,12 +22,10 @@ const indexPath = join(
   "index.ts",
 );
 
-const providerInput = {
-  streamSimple: (() => ({}) as never) as never,
-};
+const noopStream = (() => ({}) as never) as never;
 
 function buildConfig() {
-  return buildNvidiaProviderConfig(providerInput);
+  return buildNvidiaProviderConfig(noopStream);
 }
 
 function createTestModel(id = "openai/gpt-oss-20b") {
@@ -48,20 +46,22 @@ function createTestModel(id = "openai/gpt-oss-20b") {
 
 function createCapturedInvocationRecorder() {
   let capturedOptions: Record<string, unknown> | undefined;
-  const baseStream = (
-    _model: unknown,
-    _context: unknown,
-    options?: Record<string, unknown>,
-  ) => {
-    capturedOptions = options;
-    return {
-      push() {},
-      end() {},
-    } as never;
-  };
+
   return {
-    baseStream,
-    getCapturedOptions: () => capturedOptions,
+    baseStream(
+      _model: unknown,
+      _context: unknown,
+      options?: Record<string, unknown>,
+    ) {
+      capturedOptions = options;
+      return {
+        push() {},
+        end() {},
+      } as never;
+    },
+    getCapturedOptions() {
+      return capturedOptions;
+    },
   };
 }
 
