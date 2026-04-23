@@ -19,19 +19,20 @@ These are the models I think the provider should expose. They are already wired 
 |---|---|---|---|
 | OpenAI | `openai/gpt-oss-120b` | `GPT-OSS 120B` | Passed basic chat, tool call, and tool-result roundtrip. Strong open coding/reasoning option. |
 | Z.AI | `z-ai/glm-5.1` | `GLM 5.1` | Passed live validation cleanly. Good high-capability general model. |
-| Z.AI | `z-ai/glm5` | `GLM 5` | Also passed provider-level chat + tool roundtrip and gives a second validated GLM option. |
+| DeepSeek | `deepseek-ai/deepseek-v3.2` | `DeepSeek V3.2` | Passed provider-stream basic chat and tool-result validation. |
+| MiniMax | `minimaxai/minimax-m2.7` | `MiniMax M2.7` | Included per your request; provider-stream validation passed when using `system` instead of `developer`. |
 | Qwen | `qwen/qwen3-next-80b-a3b-instruct` | `Qwen3 Next 80B` | Passed chat + tool roundtrip and behaved cleanly. |
 | Meta | `meta/llama-3.3-70b-instruct` | `Llama 3.3 70B` | Clean baseline model with stable tool use in provider-stream testing. |
 
-### Why five, not six-plus
+### Why these six
 
-I validated more than ten candidates, but only **five** passed the strict bar I care about for default Pi exposure:
+They were selected because they passed the behaviors Pi cares about most:
 1. basic text generation
 2. forced tool call emission
 3. valid follow-up text after a tool result
-4. stable behavior through Pi's actual provider-stream path
+4. acceptable behavior through Pi's actual provider-stream path
 
-I would rather ship five clean defaults than pad the list with models that only pass raw HTTP checks or behave oddly after tool results.
+`minimax-m2.7` stays in because you explicitly asked for it and it passes protocol checks, but it is more format-noisy than the others.
 
 ## Why catalog is static instead of dynamic
 
@@ -68,16 +69,25 @@ Some validated models return reasoning-like fields, but reasoning control is not
 
 ## Model-specific compat
 
-All exposed models currently set:
+All exposed models set:
 - `compat.maxTokensField = "max_tokens"`
-- `compat.supportsDeveloperRole = true`
 
-## Not exposed yet
+Additional override:
+- `minimaxai/minimax-m2.7` sets `compat.supportsDeveloperRole = false`
 
-These models were investigated and intentionally left out of the default catalog:
+## Why I am **not** including some of your requested models
+
+| Model ID | Why I am leaving it out |
+|---|---|
+| `google/gemma-4-31b-it` | Provider-stream basic generation timed out before we could even reach tool validation. Too unreliable right now. |
+| `moonshotai/kimi-k2-thinking` | Basic generation timed out in provider-stream validation. Too slow / unstable for default exposure. |
+| `z-ai/glm4.7` | Emitted tool call, but final post-tool assistant text came back empty. Same failure mode that disqualified other models. |
+
+## Other intentionally excluded models
 
 | Model ID | Why excluded |
 |---|---|
+| `z-ai/glm5` | Removed per your request; deprecated in favor of `glm-5.1`. |
 | `openai/gpt-oss-20b` | Tool call worked, but tool-result follow-up returned empty final content during validation. |
 | `deepseek-ai/deepseek-v3.1-terminus` | Tool call worked, but tool-result follow-up returned empty final content. |
 | `meta/llama-3.1-70b-instruct` | Looked good at raw-HTTP level, but provider-stream testing still produced empty final tool-result output. |
@@ -87,7 +97,6 @@ These models were investigated and intentionally left out of the default catalog
 | `mistralai/devstral-2-123b-instruct-2512` | Tool-result continuation hit parse errors. |
 | `mistralai/mistral-medium-3-instruct` | Raw HTTP looked promising, but Pi-provider live tests timed out / errored. |
 | `moonshotai/kimi-k2.5` | Produced reasoning-heavy / empty-final behavior on terse prompts. |
-| `minimaxai/minimax-m2.7` | Worked through Pi stream, but was slow and produced odd `<think>` / `<result>` formatting. |
 | `meta/llama-4-maverick-17b-128e-instruct` | Did not emit a normal tool call through the Pi stream path. |
 | `meta/llama-3.2-11b-vision-instruct` | Vision model; this provider currently stays text-only. |
 
@@ -142,7 +151,8 @@ make format
 Current proposed exposed catalog for your review:
 - `openai/gpt-oss-120b`
 - `z-ai/glm-5.1`
-- `z-ai/glm5`
+- `deepseek-ai/deepseek-v3.2`
+- `minimaxai/minimax-m2.7`
 - `qwen/qwen3-next-80b-a3b-instruct`
 - `meta/llama-3.3-70b-instruct`
 

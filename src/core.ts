@@ -55,11 +55,20 @@ export const NVIDIA_EXPOSED_MODELS = [
     },
   },
   {
-    id: "z-ai/glm5",
-    name: "GLM 5",
-    providerFamily: "Z.AI",
+    id: "deepseek-ai/deepseek-v3.2",
+    name: "DeepSeek V3.2",
+    providerFamily: "DeepSeek",
     compat: {
       supportsDeveloperRole: true,
+      maxTokensField: "max_tokens",
+    },
+  },
+  {
+    id: "minimaxai/minimax-m2.7",
+    name: "MiniMax M2.7",
+    providerFamily: "MiniMax",
+    compat: {
+      supportsDeveloperRole: false,
       maxTokensField: "max_tokens",
     },
   },

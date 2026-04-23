@@ -28,7 +28,8 @@ const noopStream = (() => ({}) as never) as never;
 const EXPECTED_MODEL_IDS = [
   "openai/gpt-oss-120b",
   "z-ai/glm-5.1",
-  "z-ai/glm5",
+  "deepseek-ai/deepseek-v3.2",
+  "minimaxai/minimax-m2.7",
   "qwen/qwen3-next-80b-a3b-instruct",
   "meta/llama-3.3-70b-instruct",
 ];
@@ -121,17 +122,18 @@ test("curated models use conservative text-only metadata and NVIDIA compat defau
     assert.equal(model.contextWindow, NVIDIA_STATIC_CONTEXT_WINDOW);
     assert.equal(model.maxTokens, NVIDIA_STATIC_MAX_TOKENS);
     assert.equal(model.compat.maxTokensField, "max_tokens");
-    assert.equal(model.compat.supportsDeveloperRole, true);
   }
 });
 
-test("all curated models keep developer role enabled", () => {
+test("minimax disables developer role while other curated models keep it", () => {
   const config = buildConfig();
-
-  assert.equal(
-    config.models.every((model) => model.compat.supportsDeveloperRole),
-    true,
+  const minimax = config.models.find(
+    (model) => model.id === "minimaxai/minimax-m2.7",
   );
+  const glm = config.models.find((model) => model.id === "z-ai/glm-5.1");
+
+  assert.equal(minimax?.compat.supportsDeveloperRole, false);
+  assert.equal(glm?.compat.supportsDeveloperRole, true);
 });
 
 test("clampNvidiaTemperature raises non-positive temperature to NVIDIA minimum", () => {
