@@ -8,8 +8,10 @@ import { test } from "vitest";
 import {
   NVIDIA_API_KEY_ENV,
   NVIDIA_BASE_URL,
-  NVIDIA_CANDIDATE_MODELS,
+  NVIDIA_EXPOSED_MODELS,
   NVIDIA_MIN_TEMPERATURE,
+  NVIDIA_STATIC_CONTEXT_WINDOW,
+  NVIDIA_STATIC_MAX_TOKENS,
   buildNvidiaProviderConfig,
   clampNvidiaTemperature,
   createNvidiaStreamSimple,
@@ -23,12 +25,19 @@ const indexPath = join(
 );
 
 const noopStream = (() => ({}) as never) as never;
+const EXPECTED_MODEL_IDS = [
+  "openai/gpt-oss-120b",
+  "z-ai/glm-5.1",
+  "z-ai/glm5",
+  "qwen/qwen3-next-80b-a3b-instruct",
+  "meta/llama-3.3-70b-instruct",
+];
 
 function buildConfig() {
   return buildNvidiaProviderConfig(noopStream);
 }
 
-function createTestModel(id = "openai/gpt-oss-20b") {
+function createTestModel(id = "openai/gpt-oss-120b") {
   return {
     id,
     name: `Test model ${id}`,
@@ -36,11 +45,15 @@ function createTestModel(id = "openai/gpt-oss-20b") {
     api: "openai-completions",
     baseUrl: "https://example.invalid/v1",
     apiKey: "placeholder-key",
-    reasoning: true,
+    reasoning: false,
     input: ["text"] as Array<"text" | "image">,
     cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
     contextWindow: 1,
     maxTokens: 1,
+    compat: {
+      maxTokensField: "max_tokens" as const,
+      supportsDeveloperRole: true,
+    },
   };
 }
 
@@ -80,38 +93,45 @@ test("index extension registers nvidia-custom provider", () => {
   assert.match(source, /registerProvider\([\s\S]*"nvidia-custom"/);
 });
 
-test("buildNvidiaProviderConfig returns OpenAI-compatible NVIDIA scaffold config", () => {
+test("buildNvidiaProviderConfig returns curated static NVIDIA model catalog", () => {
   const config = buildConfig();
 
   assert.equal(config.api, "openai-completions");
   assert.equal(config.baseUrl, NVIDIA_BASE_URL);
   assert.equal(config.apiKey, NVIDIA_API_KEY_ENV);
-  assert.deepEqual(config.models, []);
+  assert.deepEqual(
+    config.models.map((model) => model.id),
+    EXPECTED_MODEL_IDS,
+  );
 });
 
-test("candidate model list includes tweet-mentioned and verified starter models", () => {
-  const ids = new Set(NVIDIA_CANDIDATE_MODELS.map((model) => model.id));
+test("exposed model templates match curated catalog ids", () => {
+  assert.deepEqual(
+    NVIDIA_EXPOSED_MODELS.map((model) => model.id),
+    EXPECTED_MODEL_IDS,
+  );
+});
 
-  for (const id of [
-    "minimaxai/minimax-m2.7",
-    "z-ai/glm-5.1",
-    "moonshotai/kimi-k2.5",
-    "deepseek-ai/deepseek-v3.2",
-    "openai/gpt-oss-120b",
-    "openai/gpt-oss-20b",
-    "sarvamai/sarvam-m",
-    "meta/llama-3.2-11b-vision-instruct",
-  ]) {
-    assert.equal(ids.has(id), true, `missing candidate model ${id}`);
+test("curated models use conservative text-only metadata and NVIDIA compat defaults", () => {
+  const config = buildConfig();
+
+  for (const model of config.models) {
+    assert.equal(model.reasoning, false);
+    assert.deepEqual(model.input, ["text"]);
+    assert.equal(model.contextWindow, NVIDIA_STATIC_CONTEXT_WINDOW);
+    assert.equal(model.maxTokens, NVIDIA_STATIC_MAX_TOKENS);
+    assert.equal(model.compat.maxTokensField, "max_tokens");
+    assert.equal(model.compat.supportsDeveloperRole, true);
   }
 });
 
-test("candidate vision model advertises image input", () => {
-  const model = NVIDIA_CANDIDATE_MODELS.find(
-    (candidate) => candidate.id === "meta/llama-3.2-11b-vision-instruct",
-  );
+test("all curated models keep developer role enabled", () => {
+  const config = buildConfig();
 
-  assert.deepEqual(model?.input, ["text", "image"]);
+  assert.equal(
+    config.models.every((model) => model.compat.supportsDeveloperRole),
+    true,
+  );
 });
 
 test("clampNvidiaTemperature raises non-positive temperature to NVIDIA minimum", () => {

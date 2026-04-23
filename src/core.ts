@@ -7,75 +7,92 @@ import type {
 export const NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1";
 export const NVIDIA_API_KEY_ENV = "NVIDIA_API_KEY";
 export const NVIDIA_MIN_TEMPERATURE = 0.01;
+export const NVIDIA_STATIC_CONTEXT_WINDOW = 131_072;
+export const NVIDIA_STATIC_MAX_TOKENS = 8_192;
 
 type NvidiaStreamSimple = StreamFunction<Api, SimpleStreamOptions>;
 
-export const NVIDIA_CANDIDATE_MODELS = [
+type NvidiaModelTemplate = {
+  id: string;
+  name: string;
+  providerFamily: string;
+  compat: {
+    supportsDeveloperRole: boolean;
+    maxTokensField: "max_tokens";
+  };
+};
+
+const SHARED_MODEL_DEFAULTS = {
+  reasoning: false,
+  input: ["text"] as ["text"],
+  cost: {
+    input: 0,
+    output: 0,
+    cacheRead: 0,
+    cacheWrite: 0,
+  },
+  contextWindow: NVIDIA_STATIC_CONTEXT_WINDOW,
+  maxTokens: NVIDIA_STATIC_MAX_TOKENS,
+};
+
+export const NVIDIA_EXPOSED_MODELS = [
   {
-    id: "minimaxai/minimax-m2.7",
-    name: "MiniMax M2.7",
-    reasoning: true,
-    input: ["text"],
-    notes: "Tweet-mentioned model; metadata still needs validation.",
+    id: "openai/gpt-oss-120b",
+    name: "GPT-OSS 120B",
+    providerFamily: "OpenAI",
+    compat: {
+      supportsDeveloperRole: true,
+      maxTokensField: "max_tokens",
+    },
   },
   {
     id: "z-ai/glm-5.1",
     name: "GLM 5.1",
-    reasoning: true,
-    input: ["text"],
-    notes: "Tweet-mentioned model; metadata still needs validation.",
+    providerFamily: "Z.AI",
+    compat: {
+      supportsDeveloperRole: true,
+      maxTokensField: "max_tokens",
+    },
   },
   {
-    id: "moonshotai/kimi-k2.5",
-    name: "Kimi K2.5",
-    reasoning: true,
-    input: ["text"],
-    notes: "Tweet-mentioned model; metadata still needs validation.",
+    id: "z-ai/glm5",
+    name: "GLM 5",
+    providerFamily: "Z.AI",
+    compat: {
+      supportsDeveloperRole: true,
+      maxTokensField: "max_tokens",
+    },
   },
   {
-    id: "deepseek-ai/deepseek-v3.2",
-    name: "DeepSeek V3.2",
-    reasoning: true,
-    input: ["text"],
-    notes: "Tweet-mentioned model; metadata still needs validation.",
+    id: "qwen/qwen3-next-80b-a3b-instruct",
+    name: "Qwen3 Next 80B",
+    providerFamily: "Qwen",
+    compat: {
+      supportsDeveloperRole: true,
+      maxTokensField: "max_tokens",
+    },
   },
   {
-    id: "openai/gpt-oss-120b",
-    name: "GPT-OSS 120B",
-    reasoning: true,
-    input: ["text"],
-    notes: "Tweet-mentioned model; metadata still needs validation.",
+    id: "meta/llama-3.3-70b-instruct",
+    name: "Llama 3.3 70B",
+    providerFamily: "Meta",
+    compat: {
+      supportsDeveloperRole: true,
+      maxTokensField: "max_tokens",
+    },
   },
-  {
-    id: "openai/gpt-oss-20b",
-    name: "GPT-OSS 20B",
-    reasoning: true,
-    input: ["text"],
-    notes:
-      "Live endpoint verified to support OpenAI-style tool calling on NVIDIA NIM.",
-  },
-  {
-    id: "sarvamai/sarvam-m",
-    name: "Sarvam-M",
-    reasoning: true,
-    input: ["text"],
-    notes: "Tweet-mentioned model; metadata still needs validation.",
-  },
-  {
-    id: "meta/llama-3.2-11b-vision-instruct",
-    name: "Llama 3.2 11B Vision",
-    reasoning: false,
-    input: ["text", "image"],
-    notes:
-      "Live `/v1/models` entry exists; multimodal behavior still needs validation.",
-  },
-] satisfies Array<{
-  id: string;
-  name: string;
-  reasoning: boolean;
-  input: Array<"text" | "image">;
-  notes: string;
-}>;
+] satisfies NvidiaModelTemplate[];
+
+function materializeNvidiaModels() {
+  return NVIDIA_EXPOSED_MODELS.map(
+    ({ providerFamily: _providerFamily, ...model }) => ({
+      ...SHARED_MODEL_DEFAULTS,
+      ...model,
+      baseUrl: NVIDIA_BASE_URL,
+      apiKey: NVIDIA_API_KEY_ENV,
+    }),
+  );
+}
 
 export function buildNvidiaProviderConfig(streamSimple: NvidiaStreamSimple) {
   return {
@@ -83,7 +100,7 @@ export function buildNvidiaProviderConfig(streamSimple: NvidiaStreamSimple) {
     apiKey: NVIDIA_API_KEY_ENV,
     api: "openai-completions" as const,
     streamSimple,
-    models: [],
+    models: materializeNvidiaModels(),
   };
 }
 

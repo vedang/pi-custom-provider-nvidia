@@ -1,7 +1,7 @@
 {
   "name": "pi-custom-provider-nvidia",
   "version": "0.1.0",
-  "description": "Scaffold for an NVIDIA NIM custom provider for Pi.",
+  "description": "Curated NVIDIA NIM custom provider for Pi.",
   "type": "module",
   "keywords": ["pi-package", "pi", "extension", "provider", "nvidia", "nim"],
   "pi": {
@@ -12,6 +12,7 @@
     "build": "tsc -p tsconfig.json",
     "dev": "tsc --noEmit --watch --preserveWatchOutput",
     "test": "vitest run --config vitest.config.unit.ts",
+    "test:llm": "vitest run --config vitest.config.llm.ts",
     "test:watch": "vitest --config vitest.config.unit.ts",
     "test:coverage": "vitest run --config vitest.config.unit.ts --coverage"
   },
