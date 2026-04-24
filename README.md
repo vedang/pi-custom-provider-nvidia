@@ -1,3 +1,5 @@
+![pi-custom-provider-nvidia banner](images/banner.png)
+
 # pi-custom-provider-nvidia
 
 Curated Pi custom provider for NVIDIA NIM at `https://integrate.api.nvidia.com/v1`.
