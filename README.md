@@ -1,8 +1,16 @@
 ![pi-custom-provider-nvidia banner](images/banner.png)
 
-# pi-custom-provider-nvidia
-
 Curated Pi custom provider for NVIDIA NIM at `https://integrate.api.nvidia.com/v1`.
+
+## Install
+
+```bash
+# Install globally
+pi install git:github.com/vedang/pi-custom-provider-nvidia
+
+# Or install for just the current project
+pi install -l git:github.com/vedang/pi-custom-provider-nvidia
+```
 
 ## Status
 
