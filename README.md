@@ -1,7 +1,5 @@
 ![pi-custom-provider-nvidia banner](images/banner.png)
 
-# pi-custom-provider-nvidia
-
 Curated Pi custom provider for NVIDIA NIM at `https://integrate.api.nvidia.com/v1`.
 
 The provider uses:
@@ -23,14 +21,14 @@ pi install -l git:github.com/vedang/pi-custom-provider-nvidia
 
 Each model in the catalog has been validated against Pi's agent workflows: basic text generation, tool-call emission, and tool-result roundtrip behavior through Pi's provider-stream path.
 
-| Provider | Model ID | Display Name | Notes |
-|---|---|---|---|
-| OpenAI | `openai/gpt-oss-120b` | GPT-OSS 120B | Strong open coding and reasoning option. Passed all validation checks. |
-| Z.AI | `z-ai/glm-5.1` | GLM 5.1 | High-capability general model. Clean validation pass. |
-| DeepSeek | `deepseek-ai/deepseek-v3.2` | DeepSeek V3.2 | Passed basic chat and tool-result validation. |
-| MiniMax | `minimaxai/minimax-m2.7` | MiniMax M2.7 | Validation passed when using `system` role instead of `developer`. More format-noisy than other models in the catalog. |
-| Qwen | `qwen/qwen3-next-80b-a3b-instruct` | Qwen3 Next 80B | Passed chat and tool roundtrip cleanly. |
-| Meta | `meta/llama-3.3-70b-instruct` | Llama 3.3 70B | Stable baseline model with reliable tool use. |
+| Provider | Model ID                           | Display Name   | Notes                                                                                                                  |
+|----------|------------------------------------|----------------|------------------------------------------------------------------------------------------------------------------------|
+| OpenAI   | `openai/gpt-oss-120b`              | GPT-OSS 120B   | Strong open coding and reasoning option. Passed all validation checks.                                                 |
+| Z.AI     | `z-ai/glm-5.1`                     | GLM 5.1        | High-capability general model. Clean validation pass.                                                                  |
+| DeepSeek | `deepseek-ai/deepseek-v3.2`        | DeepSeek V3.2  | Passed basic chat and tool-result validation.                                                                          |
+| MiniMax  | `minimaxai/minimax-m2.7`           | MiniMax M2.7   | Validation passed when using `system` role instead of `developer`. More format-noisy than other models in the catalog. |
+| Qwen     | `qwen/qwen3-next-80b-a3b-instruct` | Qwen3 Next 80B | Passed chat and tool roundtrip cleanly.                                                                                |
+| Meta     | `meta/llama-3.3-70b-instruct`      | Llama 3.3 70B  | Stable baseline model with reliable tool use.                                                                          |
 
 ## Why a Static Catalog
 
@@ -56,9 +54,9 @@ Reasoning is kept off because reasoning control has not been uniformly validated
 
 ## Model-Specific Overrides
 
-| Model | Override |
-|---|---|
-| All exposed models | `compat.maxTokensField = "max_tokens"` |
+| Model                    | Override                               |
+|--------------------------|----------------------------------------|
+| All exposed models       | `compat.maxTokensField = "max_tokens"` |
 | `minimaxai/minimax-m2.7` | `compat.supportsDeveloperRole = false` |
 
 ## Excluded Models
@@ -67,32 +65,32 @@ The following models were evaluated but excluded from the default catalog due to
 
 ### Failed Basic Generation or Tool Use
 
-| Model ID | Failure Mode |
-|---|---|
-| `google/gemma-4-31b-it` | Provider-stream basic generation timed out before tool validation. |
-| `moonshotai/kimi-k2-thinking` | Basic generation timed out in provider-stream validation. |
-| `moonshotai/kimi-k2.5` | Produced reasoning-heavy output with empty final content on terse prompts. |
-| `qwen/qwen2.5-coder-32b-instruct` | Tool use unsupported. |
-| `meta/llama-4-maverick-17b-128e-instruct` | Did not emit a normal tool call through the Pi stream path. |
-| `meta/llama-3.2-11b-vision-instruct` | Vision model; this provider is text-only. |
-| `mistralai/mistral-medium-3-instruct` | Provider-stream live tests timed out. |
-| `mistralai/devstral-2-123b-instruct-2512` | Tool-result continuation hit parse errors. |
+| Model ID                                  | Failure Mode                                                               |
+|-------------------------------------------|----------------------------------------------------------------------------|
+| `google/gemma-4-31b-it`                   | Provider-stream basic generation timed out before tool validation.         |
+| `moonshotai/kimi-k2-thinking`             | Basic generation timed out in provider-stream validation.                  |
+| `moonshotai/kimi-k2.5`                    | Produced reasoning-heavy output with empty final content on terse prompts. |
+| `qwen/qwen2.5-coder-32b-instruct`         | Tool use unsupported.                                                      |
+| `meta/llama-4-maverick-17b-128e-instruct` | Did not emit a normal tool call through the Pi stream path.                |
+| `meta/llama-3.2-11b-vision-instruct`      | Vision model; this provider is text-only.                                  |
+| `mistralai/mistral-medium-3-instruct`     | Provider-stream live tests timed out.                                      |
+| `mistralai/devstral-2-123b-instruct-2512` | Tool-result continuation hit parse errors.                                 |
 
 ### Failed Tool-Result Roundtrip
 
-| Model ID | Failure Mode |
-|---|---|
-| `z-ai/glm4.7` | Emitted tool call but returned empty final assistant text after tool result. |
-| `openai/gpt-oss-20b` | Tool call succeeded; tool-result follow-up returned empty final content. |
-| `deepseek-ai/deepseek-v3.1-terminus` | Tool call succeeded; tool-result follow-up returned empty final content. |
-| `meta/llama-3.1-70b-instruct` | Provider-stream testing returned empty final tool-result output. |
-| `qwen/qwen3.5-122b-a10b` | Returned a second `toolUse` instead of a final answer after tool result. |
-| `qwen/qwen3.5-397b-a17b` | Passed one probe but timed out in repeated tool-roundtrip testing. |
+| Model ID                             | Failure Mode                                                                 |
+|--------------------------------------|------------------------------------------------------------------------------|
+| `z-ai/glm4.7`                        | Emitted tool call but returned empty final assistant text after tool result. |
+| `openai/gpt-oss-20b`                 | Tool call succeeded; tool-result follow-up returned empty final content.     |
+| `deepseek-ai/deepseek-v3.1-terminus` | Tool call succeeded; tool-result follow-up returned empty final content.     |
+| `meta/llama-3.1-70b-instruct`        | Provider-stream testing returned empty final tool-result output.             |
+| `qwen/qwen3.5-122b-a10b`             | Returned a second `toolUse` instead of a final answer after tool result.     |
+| `qwen/qwen3.5-397b-a17b`             | Passed one probe but timed out in repeated tool-roundtrip testing.           |
 
 ### Deprecated or Superseded
 
-| Model ID | Reason |
-|---|---|
+| Model ID    | Reason                            |
+|-------------|-----------------------------------|
 | `z-ai/glm5` | Deprecated in favor of `glm-5.1`. |
 
 ## Live Tests
