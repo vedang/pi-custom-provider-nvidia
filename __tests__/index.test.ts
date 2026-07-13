@@ -43,9 +43,8 @@ function createTestModel(id = "openai/gpt-oss-120b") {
     id,
     name: `Test model ${id}`,
     provider: "nvidia-custom",
-    api: "openai-completions",
+    api: "openai-completions" as const,
     baseUrl: "https://example.invalid/v1",
-    apiKey: "placeholder-key",
     reasoning: false,
     input: ["text"] as Array<"text" | "image">,
     cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
@@ -79,14 +78,18 @@ function createCapturedInvocationRecorder() {
   };
 }
 
-function invokeCapturedOnPayload(
+async function invokeCapturedOnPayload(
   capturedOptions: Record<string, unknown> | undefined,
   payload: Record<string, unknown>,
-): Record<string, unknown> {
-  (capturedOptions?.onPayload as ((payload: unknown) => void) | undefined)?.(
-    payload,
-  );
-  return payload;
+): Promise<Record<string, unknown>> {
+  const transformedPayload = await (
+    capturedOptions?.onPayload as
+      | ((payload: unknown) => unknown | Promise<unknown>)
+      | undefined
+  )?.(payload);
+  return transformedPayload && typeof transformedPayload === "object"
+    ? (transformedPayload as Record<string, unknown>)
+    : payload;
 }
 
 test("index extension registers nvidia-custom provider", () => {
@@ -99,7 +102,7 @@ test("buildNvidiaProviderConfig returns curated static NVIDIA model catalog", ()
 
   assert.equal(config.api, "openai-completions");
   assert.equal(config.baseUrl, NVIDIA_BASE_URL);
-  assert.equal(config.apiKey, NVIDIA_API_KEY_ENV);
+  assert.equal(config.apiKey, `$${NVIDIA_API_KEY_ENV}`);
   assert.deepEqual(
     config.models.map((model) => model.id),
     EXPECTED_MODEL_IDS,
@@ -144,7 +147,7 @@ test("clampNvidiaTemperature raises non-positive temperature to NVIDIA minimum",
   assert.equal(payload.temperature, NVIDIA_MIN_TEMPERATURE);
 });
 
-test("createNvidiaStreamSimple preserves caller payload hook and clamps temperature", () => {
+test("createNvidiaStreamSimple preserves caller payload hook and clamps temperature", async () => {
   const recorder = createCapturedInvocationRecorder();
   const streamSimple = createNvidiaStreamSimple(recorder.baseStream as never);
 
@@ -160,7 +163,7 @@ test("createNvidiaStreamSimple preserves caller payload hook and clamps temperat
     },
   );
 
-  const payload = invokeCapturedOnPayload(recorder.getCapturedOptions(), {
+  const payload = await invokeCapturedOnPayload(recorder.getCapturedOptions(), {
     temperature: 0,
   });
 
@@ -169,13 +172,35 @@ test("createNvidiaStreamSimple preserves caller payload hook and clamps temperat
   assert.equal(payload.temperature, NVIDIA_MIN_TEMPERATURE);
 });
 
-test("createNvidiaStreamSimple leaves positive temperatures alone", () => {
+test("createNvidiaStreamSimple clamps replacement payload returned by caller hook", async () => {
+  const recorder = createCapturedInvocationRecorder();
+  const streamSimple = createNvidiaStreamSimple(recorder.baseStream as never);
+
+  streamSimple(
+    createTestModel(),
+    { messages: [] },
+    {
+      onPayload() {
+        return { temperature: 0, replacement: true };
+      },
+    },
+  );
+
+  const payload = await invokeCapturedOnPayload(recorder.getCapturedOptions(), {
+    temperature: 1,
+  });
+
+  assert.equal(payload.replacement, true);
+  assert.equal(payload.temperature, NVIDIA_MIN_TEMPERATURE);
+});
+
+test("createNvidiaStreamSimple leaves positive temperatures alone", async () => {
   const recorder = createCapturedInvocationRecorder();
   const streamSimple = createNvidiaStreamSimple(recorder.baseStream as never);
 
   streamSimple(createTestModel(), { messages: [] }, {});
 
-  const payload = invokeCapturedOnPayload(recorder.getCapturedOptions(), {
+  const payload = await invokeCapturedOnPayload(recorder.getCapturedOptions(), {
     temperature: 0.42,
   });
 

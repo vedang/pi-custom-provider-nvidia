@@ -1,8 +1,9 @@
 import type {
   Api,
+  Model,
   SimpleStreamOptions,
   StreamFunction,
-} from "@mariozechner/pi-ai";
+} from "@earendil-works/pi-ai";
 
 export const NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1";
 export const NVIDIA_API_KEY_ENV = "NVIDIA_API_KEY";
@@ -10,6 +11,10 @@ export const NVIDIA_MIN_TEMPERATURE = 0.01;
 export const NVIDIA_STATIC_CONTEXT_WINDOW = 131_072;
 export const NVIDIA_STATIC_MAX_TOKENS = 8_192;
 
+type OpenAICompletionsStreamSimple = StreamFunction<
+  "openai-completions",
+  SimpleStreamOptions
+>;
 type NvidiaStreamSimple = StreamFunction<Api, SimpleStreamOptions>;
 
 type NvidiaModelTemplate = {
@@ -98,7 +103,6 @@ function materializeNvidiaModels() {
       ...SHARED_MODEL_DEFAULTS,
       ...model,
       baseUrl: NVIDIA_BASE_URL,
-      apiKey: NVIDIA_API_KEY_ENV,
     }),
   );
 }
@@ -106,7 +110,7 @@ function materializeNvidiaModels() {
 export function buildNvidiaProviderConfig(streamSimple: NvidiaStreamSimple) {
   return {
     baseUrl: NVIDIA_BASE_URL,
-    apiKey: NVIDIA_API_KEY_ENV,
+    apiKey: `$${NVIDIA_API_KEY_ENV}`,
     api: "openai-completions" as const,
     streamSimple,
     models: materializeNvidiaModels(),
@@ -124,16 +128,24 @@ export function clampNvidiaTemperature(
 }
 
 export function createNvidiaStreamSimple(
-  baseStreamSimple: NvidiaStreamSimple,
+  baseStreamSimple: OpenAICompletionsStreamSimple,
 ): NvidiaStreamSimple {
   return (model, context, options) =>
-    baseStreamSimple(model, context, {
+    // ProviderConfig types this callback generically, but this provider only
+    // registers models with the openai-completions API.
+    baseStreamSimple(model as Model<"openai-completions">, context, {
       ...options,
-      onPayload(payload, payloadModel) {
-        options?.onPayload?.(payload, payloadModel);
-        if (payload && typeof payload === "object") {
-          clampNvidiaTemperature(payload as Record<string, unknown>);
+      async onPayload(payload, payloadModel) {
+        const transformedPayload = await options?.onPayload?.(
+          payload,
+          payloadModel,
+        );
+        const payloadToClamp =
+          transformedPayload === undefined ? payload : transformedPayload;
+        if (payloadToClamp && typeof payloadToClamp === "object") {
+          clampNvidiaTemperature(payloadToClamp as Record<string, unknown>);
         }
+        return transformedPayload;
       },
     });
 }

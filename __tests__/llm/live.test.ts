@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 
-import type { AssistantMessage, Model } from "@mariozechner/pi-ai";
-import { streamSimpleOpenAICompletions } from "@mariozechner/pi-ai";
+import type { AssistantMessage } from "@earendil-works/pi-ai";
+import { streamSimple } from "@earendil-works/pi-ai/api/openai-completions";
 import { describe, test } from "vitest";
 
 import {
@@ -33,19 +33,12 @@ const tools = [
 ];
 
 const providerConfig = buildNvidiaProviderConfig(
-  createNvidiaStreamSimple((model, context, options) =>
-    streamSimpleOpenAICompletions(
-      model as Model<"openai-completions">,
-      context,
-      options,
-    ),
-  ),
+  createNvidiaStreamSimple(streamSimple),
 );
 const models = providerConfig.models.map((model) => ({
   ...model,
   api: providerConfig.api,
   provider: "nvidia-custom",
-  apiKey: apiKey ?? model.apiKey,
 }));
 const testModels = runFullSweep
   ? models
